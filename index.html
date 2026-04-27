@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NEON RUNNER 3D PRO 🔥</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+    body { 
+        margin:0; 
+        overflow:hidden; 
+        background: #000; 
+        font-family: 'Courier New', monospace;
+        touch-action: none;
+    }
+    #ui {
+        position:absolute; 
+        top:20px; left:20px; 
+        color:#00ffff; 
+        text-shadow: 0 0 15px #00ffff;
+        font-size: 22px;
+        font-weight: bold;
+        z-index: 100;
+        pointer-events: none;
+    }
+    #highscore {
+        position:absolute; 
+        top:20px; right:20px; 
+        color:#ff00ff; 
+        text-shadow: 0 0 15px #ff00ff;
+        font-size: 18px;
+    }
+    #gameOver {
+        position:absolute; 
+        top:50%; left:50%;
+        transform:translate(-50%,-50%);
+        color:white; 
+        display:none; 
+        text-align:center;
+        background: rgba(0,0,0,0.85);
+        padding: 40px 60px;
+        border: 4px solid #00ffff;
+        border-radius: 20px;
+        box-shadow: 0 0 60px #00ffff;
+        text-shadow: 0 0 20px #00ffff;
+        z-index: 200;
+    }
+    #gameOver h1 {
+        font-size: 48px;
+        margin: 0 0 20px;
+        color: #ff00ff;
+        text-shadow: 0 0 30px #ff00ff;
+    }
+    button { 
+        padding:15px 40px; 
+        font-size:24px; 
+        background: transparent;
+        color:#00ffff;
+        border: 3px solid #00ffff;
+        border-radius: 12px;
+        box-shadow: 0 0 30px #00ffff;
+        cursor:pointer;
+        transition: all 0.2s;
+    }
+    button:hover {
+        background:#00ffff;
+        color:#000;
+        transform:scale(1.1);
+    }
+    #swipeEffect {
+        position:absolute; 
+        pointer-events:none;
+        width:100%; height:100%;
+        z-index: 300;
+    }
+    .swipeLine {
+        position:absolute;
+        background: radial-gradient(circle, rgba(0,255,255,0.9) 0%, rgba(0,255,255,0.3) 50%, transparent 100%);
+        border-radius:50%;
+        animation: torchFade 0.5s forwards;
+    }
+    @keyframes torchFade {
+        0% { opacity:1; transform:scale(1); }
+        100% { opacity:0; transform:scale(3); }
+    }
+    #instructions {
+        position:absolute;
+        bottom:20px;
+        left:50%;
+        transform:translateX(-50%);
+        color:#ff00ff;
+        font-size:14px;
+        text-shadow: 0 0 10px #ff00ff;
+        white-space:nowrap;
+    }
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+    SCORE: <span id="score">0</span><br>
+    COINS: <span id="coins">0</span>
+</div>
+<div id="highscore">HI: <span id="high">0</span></div>
+
+<div id="gameOver">
+    <h1>GAME OVER</h1>
+    <p id="final" style="font-size:24px; margin:15px 0; color:#00ffff;"></p>
+    <button onclick="location.reload()">RESTART RUN</button>
+</div>
+
+<div id="swipeEffect"></div>
+<div id="instructions">← SWIPE / ARROWS → &nbsp;&nbsp;↑ JUMP</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+// ================ NEON RUNNER 3D PRO - FIXED & UPGRADED ================
+// Your buddy's game is now FULLY WORKING + neon upgrades!
+// - Fixed lane system, physics, collisions, world movement
+// - Jump-over obstacles possible
+// - Speed ramps up
+// - Coin collection with particles + sound
+// - High score (saved)
+// - Neon glows, better lighting, audio beeps
+// - Mobile + desktop controls
+// - Smooth everything
+
+let scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0a001f, 15, 90);
+
+let camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(0, 7, 14);
+
+let renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+// LIGHTS - pure neon cyberpunk
+let ambient = new THREE.AmbientLight(0x4400ff, 0.4);
+scene.add(ambient);
+
+let pointLight = new THREE.PointLight(0x00ffff, 1.8, 100);
+pointLight.position.set(0, 12, 15);
+scene.add(pointLight);
+
+let neonLight = new THREE.PointLight(0xff00ff, 1.2, 80);
+neonLight.position.set(10, 8, -20);
+scene.add(neonLight);
+
+// PLAYER
+let playerGroup = new THREE.Group();
+scene.add(playerGroup);
+
+let body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 1.8, 1.1),
+    new THREE.MeshStandardMaterial({ 
+        color: 0x00ffff, 
+        emissive: 0x00ffff, 
+        emissiveIntensity: 0.9,
+        metalness: 0.8,
+        roughness: 0.2
+    })
+);
+body.position.y = 1.8;
+playerGroup.add(body);
+
+let leg1 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.35, 1.1, 0.35),
+    new THREE.MeshStandardMaterial({ 
+        color: 0x00ffff, 
+        emissive: 0x00ffff, 
+        emissiveIntensity: 0.7 
+    })
+);
+leg1.position.set(-0.35, 0.6, 0);
+playerGroup.add(leg1);
+
+let leg2 = leg1.clone();
+leg2.position.x = 0.35;
+playerGroup.add(leg2);
+
+// LANES
+const lanes = [-3.5, 0, 3.5];
+let currentLane = 1; // 0 = left, 1 = middle, 2 = right
+
+// PHYSICS
+let velocityY = 0;
+let gravity = -0.028;
+let isJumping = false;
+
+// GAME STATE
+let speed = 0.65;
+let score = 0;
+let coins = 0;
+let highScore = localStorage.getItem('neonRunnerHigh') || 0;
+let running = true;
+let clock = 0;
+
+document.getElementById('high').textContent = highScore;
+
+// GROUND - neon road
+let lines = [];
+for(let i = 0; i < 35; i++){
+    let geo = new THREE.BoxGeometry(11, 0.08, 0.15);
+    let mat = new THREE.MeshBasicMaterial({color: 0x00ffff});
+    let line = new THREE.Mesh(geo, mat);
+    line.position.z = -i * 4.8;
+    scene.add(line);
+    lines.push(line);
+}
+
+// Side neon rails
+let leftRail = new THREE.Mesh(
+    new THREE.BoxGeometry(0.4, 1.5, 200),
+    new THREE.MeshBasicMaterial({color: 0xff00ff})
+);
+leftRail.position.set(-6.5, 0.7, -80);
+scene.add(leftRail);
+
+let rightRail = leftRail.clone();
+rightRail.position.x = 6.5;
+scene.add(rightRail);
+
+// OBSTACLES + COINS
+let obstacles = [];
+
+function spawnObstacle(){
+    if(!running) return;
+    let geo = new THREE.BoxGeometry(1.3, 2.2, 1.3);
+    let mat = new THREE.MeshStandardMaterial({ 
+        color: 0xff00ff, 
+        emissive: 0xff00ff, 
+        emissiveIntensity: 1.2 
+    });
+    let obs = new THREE.Mesh(geo, mat);
+    obs.position.x = lanes[Math.floor(Math.random()*3)];
+    obs.position.z = -95;
+    obs.userData = {type: "obstacle"};
+    scene.add(obs);
+    obstacles.push(obs);
+}
+
+function spawnCoin(){
+    if(!running) return;
+    let geo = new THREE.TorusGeometry(0.6, 0.22, 8, 24);
+    let mat = new THREE.MeshStandardMaterial({ 
+        color: 0xffff00, 
+        emissive: 0xffff00, 
+        emissiveIntensity: 1.5,
+        metalness: 1
+    });
+    let coin = new THREE.Mesh(geo, mat);
+    coin.position.x = lanes[Math.floor(Math.random()*3)];
+    coin.position.y = 2.8;
+    coin.position.z = -95;
+    coin.userData = {type: "coin"};
+    scene.add(coin);
+    obstacles.push(coin);
+}
+
+// SPAWN TIMER
+setInterval(()=>{
+    if(running){
+        spawnObstacle();
+        if(Math.random() > 0.45) spawnCoin();
+        // occasional double coin
+        if(Math.random() > 0.85) setTimeout(spawnCoin, 180);
+    }
+}, 950);
+
+// AUDIO - retro neon beeps
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playBeep(freq, duration, type = 'sine', volume = 0.4){
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.type = type;
+    gain.gain.value = volume;
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+}
+
+// PARTICLES
+function addSparks(position, color = 0xffff00){
+    for(let i = 0; i < 14; i++){
+        let spark = new THREE.Mesh(
+            new THREE.SphereGeometry(0.07),
+            new THREE.MeshBasicMaterial({color: color})
+        );
+        spark.position.copy(position);
+        scene.add(spark);
+        
+        const vx = (Math.random()-0.5) * 1.2;
+        const vy = (Math.random()-0.5) * 1.2 + 0.6;
+        const vz = (Math.random()-0.5) * 0.6;
+        let life = 28;
+        
+        function animSpark(){
+            if(life-- <= 0){
+                scene.remove(spark);
+                return;
+            }
+            spark.position.x += vx;
+            spark.position.y += vy;
+            spark.position.z += vz;
+            spark.scale.multiplyScalar(0.95);
+            requestAnimationFrame(animSpark);
+        }
+        animSpark();
+    }
+}
+
+// INPUT
+document.addEventListener("keydown", e => {
+    if(!running) return;
+    if(e.key === "ArrowLeft" && currentLane > 0) currentLane--;
+    if(e.key === "ArrowRight" && currentLane < 2) currentLane++;
+    if(e.key === " ") { jump(); }
+});
+
+function jump(){
+    if(playerGroup.position.y <= 0.1){
+        velocityY = 0.72;
+        isJumping = true;
+        playBeep(620, 0.08, 'sine', 0.6);
+        playBeep(820, 0.12, 'sine', 0.3);
+    }
+}
+
+// TOUCH SWIPE
+let touchStartX = 0, touchStartY = 0;
+let lastSwipe = null, lastSwipeTime = 0;
+
+function showSwipeEffect(x1, y1, x2, y2){
+    const div = document.createElement("div");
+    div.className = "swipeLine";
+    div.style.left = Math.min(x1, x2) + "px";
+    div.style.top = Math.min(y1, y2) + "px";
+    div.style.width = Math.abs(x2 - x1) + "px";
+    div.style.height = Math.abs(y2 - y1) + "px";
+    document.getElementById("swipeEffect").appendChild(div);
+    setTimeout(() => div.remove(), 600);
+}
+
+function handleSwipe(){
+    const dx = touchEndX - touchStartX;
+    const dy = touchEndY - touchStartY;
+    const now = Date.now();
+
+    if(Math.abs(dx) > Math.abs(dy) + 20){ // horizontal swipe
+        let move = 0;
+        if(dx > 40){
+            move = 1;
+            if(lastSwipe === "right" && now - lastSwipeTime < 380){
+                move = 2; // double swipe = skip a lane
+            }
+            currentLane = Math.min(2, currentLane + move);
+            lastSwipe = "right";
+        }
+        if(dx < -40){
+            move = -1;
+            if(lastSwipe === "left" && now - lastSwipeTime < 380){
+                move = -2;
+            }
+            currentLane = Math.max(0, currentLane + move);
+            lastSwipe = "left";
+        }
+        showSwipeEffect(touchStartX, touchStartY, touchEndX, touchEndY);
+        lastSwipeTime = now;
+    } 
+    else if(dy < -45){ // swipe UP = jump
+        jump();
+        showSwipeEffect(touchStartX, touchStartY, touchEndX, touchEndY);
+        lastSwipe = null;
+    }
+}
+
+let touchEndX = 0, touchEndY = 0;
+
+document.addEventListener("touchstart", e => {
+    touchStartX = e.changedTouches[0].clientX;
+    touchStartY = e.changedTouches[0].clientY;
+});
+
+document.addEventListener("touchend", e => {
+    touchEndX = e.changedTouches[0].clientX;
+    touchEndY = e.changedTouches[0].clientY;
+    if(running) handleSwipe();
+});
+
+// RESIZE
+window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+});
+
+// ANIMATION LOOP
+function animate(){
+    if(!running) return;
+    requestAnimationFrame(animate);
+
+    clock += 0.016;
+
+    // PLAYER RUN ANIMATION
+    const runCycle = Math.sin(clock * 18) * 0.9;
+    leg1.rotation.x = runCycle;
+    leg2.rotation.x = -runCycle;
+
+    // LANE MOVEMENT (smooth lerp)
+    playerGroup.position.x += (lanes[currentLane] - playerGroup.position.x) * 0.28;
+
+    // PHYSICS
+    playerGroup.position.y += velocityY;
+    velocityY += gravity;
+    if(playerGroup.position.y <= 0){
+        playerGroup.position.y = 0;
+        velocityY = 0;
+        isJumping = false;
+    }
+
+    // INCREASE DIFFICULTY
+    speed = Math.min(2.4, 0.65 + (score * 0.0008));
+
+    // MOVE GROUND
+    lines.forEach(line => {
+        line.position.z += speed;
+        if(line.position.z > 25){
+            line.position.z -= 35 * 4.8;
+        }
+    });
+
+    // MOVE OBSTACLES & COINS
+    for(let i = obstacles.length - 1; i >= 0; i--){
+        const obj = obstacles[i];
+        obj.position.z += speed;
+
+        // coin spin
+        if(obj.userData.type === "coin"){
+            obj.rotation.y += 0.12;
+        }
+
+        // COLLISION
+        const dx = Math.abs(obj.position.x - playerGroup.position.x);
+        const dz = Math.abs(obj.position.z); // player is at z=0
+        if(dx < 1.65 && dz < 1.8){
+            if(obj.userData.type === "coin"){
+                coins++;
+                document.getElementById('coins').textContent = coins;
+                playBeep(880, 0.06);
+                playBeep(1200, 0.14, 'sine', 0.5);
+                addSparks(obj.position, 0xffff00);
+                scene.remove(obj);
+                obstacles.splice(i, 1);
+            } 
+            else if(obj.userData.type === "obstacle"){
+                // can jump OVER if high enough
+                if(playerGroup.position.y < 2.1){
+                    // HIT!
+                    running = false;
+                    playBeep(180, 0.6, 'sawtooth', 0.8);
+                    document.getElementById('gameOver').style.display = 'block';
+                    const finalEl = document.getElementById('final');
+                    finalEl.innerHTML = `
+                        SCORE: ${score}<br>
+                        COINS: ${coins}<br><br>
+                        ${score > highScore ? '🏆 NEW HIGH SCORE!' : ''}
+                    `;
+                    if(score > highScore){
+                        highScore = score;
+                        localStorage.setItem('neonRunnerHigh', highScore);
+                    }
+                }
+            }
+        }
+
+        // cleanup offscreen
+        if(obj.position.z > 30){
+            scene.remove(obj);
+            obstacles.splice(i, 1);
+        }
+    }
+
+    // SCORE
+    score = Math.floor(clock * 38);
+    document.getElementById('score').textContent = score;
+
+    renderer.render(scene, camera);
+}
+
+// START
+animate();
+
+// Initial spawns
+spawnObstacle();
+spawnCoin();
+spawnObstacle();
+</script>
+</body>
+</html>
